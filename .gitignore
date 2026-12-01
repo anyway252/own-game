@@ -1,0 +1,19 @@
+#build directory
+build/
+cmake-build-*/
+
+#compiled files
+*.o
+*.exe
+*.obj
+*.a
+*.lib
+*.dll
+*.pdb
+
+#IDE settings
+./vscode
+
+#os_files
+.DS_Store
+Thumbs.db
