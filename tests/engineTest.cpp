@@ -1,7 +1,7 @@
 
 #include <gtest/gtest.h>
 
-#include <Engine.hpp>
+#include <Engine/engine.hpp>
 
 #include <iostream>
 #include <sstream>
