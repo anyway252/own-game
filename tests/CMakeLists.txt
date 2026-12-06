@@ -22,4 +22,5 @@ target_link_libraries(EngineTests
 
 
 include(GoogleTest)
-gtest_discover_tests(EngineTests)
+gtest_discover_tests(EngineTests
+    DISCOVERY_TIMEOUT 30)
