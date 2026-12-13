@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cmath>
+#include <utility>
 #include <string_view>
 #include <spdlog/fmt/fmt.h>
 

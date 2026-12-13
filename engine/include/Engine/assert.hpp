@@ -9,11 +9,11 @@
 #define ENGINE_ASSERT(condition,message)    \
     do                                      \
     {                                       \
-        if(!condition)                      \
+        if(!(condition))                      \
         {                                   \
             ENGINE_ERROR("Assertion failed");\
             ENGINE_ERROR("Condition:{}",#condition);\
-            ENGINE_ERROR("Message:{}",#message);\
+            ENGINE_ERROR("Message:{}",message);\
             ENGINE_ERROR("File : {}",__FILE__);\
             ENGINE_ERROR("Line:{}",__LINE__);\
             assert(false && "assertion failed");\
