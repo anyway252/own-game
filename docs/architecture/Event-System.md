@@ -8,7 +8,7 @@
 | 实现环境 | C++23 / GLFW 3.4 / CMake / GoogleTest |
 | 当前状态 | 基础事件生产与消费链路完成 |
 
-本文记录本阶段确定的事件系统设计，作为后续 Input、Renderer 和 Game Loop 模块的开发依据。代码片段按本阶段讨论的实现整理，最终接口及细节以项目实际源码为准。
+本文记录本阶段确定的事件系统设计，作为后续 Input、Renderer 和 Game Loop 模块的开发依据。本文已根据 2026-12-19 上传的源码快照核对接口；代码片段为便于阅读统一了排版。
 
 ## 1. 设计目标
 
@@ -33,11 +33,11 @@ flowchart TD
     D --> E["Window::PollEvent()"]
     E --> B
     B --> F["GLFW Callback"]
-    F --> G["Window EventQueue::Push()"]
-    C --> H["Application::ProcessEvents()"]
+    F --> G["Window EventQueue::push()"]
+    C --> H["Application::processEvent()"]
     H --> I["Engine::TryPopEvent()"]
     I --> J["Window::TryPopEvent()"]
-    J --> K["EventQueue::TryPop()"]
+    J --> K["EventQueue::tryPop()"]
     G --> K
     K --> L["事件类型判断与处理"]
 ```
@@ -50,12 +50,12 @@ Application::Run()
   │    └─ Window::PollEvent()
   │         └─ glfwPollEvents()
   │              └─ Callback()
-  │                   └─ EventQueue::Push()
+  │                   └─ EventQueue::push()
   │
-  └─ Application::ProcessEvents()
+  └─ Application::processEvent()
        └─ Engine::TryPopEvent()
             └─ Window::TryPopEvent()
-                 └─ EventQueue::TryPop()
+                 └─ EventQueue::tryPop()
                       └─ Application 根据事件类型进行处理
 ```
 
@@ -93,8 +93,8 @@ struct WindowCloseEvent
 
 struct FramebufferResizeEvent
 {
-    int width{};
-    int height{};
+    int width;
+    int height;
 };
 
 using Event = std::variant<
@@ -130,12 +130,12 @@ EventQueue 暂时与事件类型放在同一个头文件中，是对 `std::queue
 class EventQueue
 {
 public:
-    void Push(Event event)
+    void push(Event event)
     {
         m_events.push(std::move(event));
     }
 
-    std::optional<Event> TryPop()
+    std::optional<Event> tryPop()
     {
         if (m_events.empty())
             return std::nullopt;
@@ -145,15 +145,9 @@ public:
         return event;
     }
 
-    bool Empty() const
+    bool empty() const
     {
         return m_events.empty();
-    }
-
-    void Clear()
-    {
-        while (!m_events.empty())
-            m_events.pop();
     }
 
 private:
@@ -165,12 +159,11 @@ private:
 
 | 接口 | 作用 |
 | --- | --- |
-| Push(Event) | 将事件移动到队列尾部 |
-| TryPop() | 取出队首事件，队列为空时返回 std::nullopt |
-| Empty() | 查询队列是否为空 |
-| Clear() | 清除全部待处理事件 |
+| push(Event) | 将事件移动到队列尾部 |
+| tryPop() | 取出队首事件，队列为空时返回 std::nullopt |
+| empty() | 查询队列是否为空 |
 
-`TryPop()` 返回 `std::optional<Event>`，因为队列为空是正常状态。外层 optional 表示事件是否存在，内层 variant 表示事件的实际类型。
+`tryPop()` 返回 `std::optional<Event>`，因为队列为空是正常状态。外层 optional 表示事件是否存在，内层 variant 表示事件的实际类型。
 
 `std::expected<T, Error>`（项目中的 Result<T>）继续用于可能失败且需要返回错误信息的操作，例如引擎初始化。
 
@@ -206,7 +199,7 @@ glfwSetWindowCloseCallback(
         );
 
         if (self)
-            self->m_eventQueue.Push(WindowCloseEvent{});
+            self->m_eventQueue.push(WindowCloseEvent{});
     }
 );
 ```
@@ -226,7 +219,7 @@ glfwSetFramebufferSizeCallback(
 
         if (self)
         {
-            self->m_eventQueue.Push(
+            self->m_eventQueue.push(
                 FramebufferResizeEvent{width, height}
             );
         }
@@ -253,7 +246,7 @@ Window 和 Engine 提供相同的出队接口，保持层间封装。
 ```cpp
 std::optional<Event> Window::TryPopEvent()
 {
-    return m_eventQueue.TryPop();
+    return m_eventQueue.tryPop();
 }
 
 std::optional<Event> Engine::TryPopEvent()
@@ -262,10 +255,10 @@ std::optional<Event> Engine::TryPopEvent()
 }
 ```
 
-Application 在 ProcessEvents() 中循环取出所有待处理事件。
+Application 在 processEvent() 中循环取出所有待处理事件。
 
 ```cpp
-void Application::ProcessEvents()
+void Application::processEvent()
 {
     while (auto event = m_engine.TryPopEvent())
     {
@@ -273,7 +266,7 @@ void Application::ProcessEvents()
             std::get_if<FramebufferResizeEvent>(&*event))
         {
             Log::Info(
-                "Framebuffer resized: {} x {}",
+                "Framebuffer resize {} x {} ",
                 resize->width,
                 resize->height
             );
@@ -296,7 +289,7 @@ void Application::ProcessEvents()
 while (!m_engine.ShouldClose())
 {
     m_engine.PollEvent();
-    ProcessEvents();
+    processEvent();
 
     std::this_thread::sleep_for(
         std::chrono::milliseconds(16)
@@ -304,7 +297,7 @@ while (!m_engine.ShouldClose())
 }
 ```
 
-每次先处理平台事件，再消费本轮产生的事件。当轮询过程中收到关闭请求时，本轮仍会处理关闭事件，下一轮退出循环。随后由 Application::Shutdown() 正常执行资源释放。
+以上片段对源码中多余的 std: 标签进行了排版简化，不涉及源代码修改。每次先处理平台事件，再消费本轮产生的事件。当轮询过程中收到关闭请求时，本轮仍会处理关闭事件，下一轮退出循环。随后由 Application::Shutdown() 正常执行资源释放。
 
 16 ms 的休眠是当前窗口验证阶段避免空转的临时措施，不是正式帧率控制机制，后续由 M2.7/M2.8 替代。
 
@@ -312,8 +305,8 @@ while (!m_engine.ShouldClose())
 
 - GLFW 的事件轮询、回调注册、窗口创建及销毁在主线程完成。
 - 当前生产与消费均发生于主线程，EventQueue 不提供线程安全保证，暂不加锁。
-- Window 关闭后应清空 EventQueue，避免重新初始化窗口时残留旧事件。
-- Application::ProcessEvents() 应在每次事件轮询后执行，否则队列会积累未消费的事件。
+- 当前清理接口为 Window::Clear()，内部持续调用 EventQueue::tryPop() 直至队列为空。Window::Shutdown() 尚未调用 Clear()；关闭后重新初始化同一个对象前，需要注意可能残留的旧事件。这是待完善的生命周期细节，而非已实现的自动清理。
+- Application::processEvent() 应在每次事件轮询后执行，否则队列会积累未消费的事件。
 - 事件回调保持轻量，不在回调中直接执行复杂游戏逻辑、渲染或资源销毁。
 - 现阶段回调设计使用 noexcept。队列内部仍可能分配内存，若分配失败且异常未在回调内处理，则会导致终止。目前未实现内存不足恢复或有界队列。
 
@@ -325,13 +318,13 @@ engine/
 │   ├── event.hpp          # 事件类型及 EventQueue
 │   ├── window.hpp         # 事件队列成员、事件出队接口
 │   ├── engine.hpp         # 平台事件处理接口
-│   └── application.hpp    # ProcessEvents 声明
+│   └── application.hpp    # processEvent 声明
 └── core/engine/
     ├── window.cpp         # GLFW 回调注册、事件生产
     ├── engine.cpp         # 事件接口转发
     └── application.cpp    # 事件消费及运行循环
 
-game/src/main.cpp          # 应用程序入口及日志初始化
+game/src/main.cpp          # 应用程序入口及错误处理（当前未显式调用 Log::Init）
 tests/
 ├── event_test.cpp         # 事件队列测试
 └── CMakeLists.txt         # 注册测试源文件
@@ -357,7 +350,7 @@ cmake --build --preset ucrt64-debug
 ctest --preset ucrt64-debug
 ```
 
-已观察到的测试结果为 20/20 通过。该结果来自本阶段用户展示的 CTest 输出，未在本次文档生成时重新运行。
+已观察到的测试结果为 20/20 通过。该结果来自用户展示的 CTest 输出及上传快照中的 build/ucrt64-debug/Testing/Temporary/LastTest.log（20 项均记录 Test Passed.），本次文档更新未重新运行。
 
 ### 手动集成验证
 
@@ -372,13 +365,13 @@ ctest --preset ucrt64-debug
 预期日志示例（实际格式以日志系统设置为准）：
 
 ```text
-[info] Framebuffer resized: 1280 x 800
-[info] Framebuffer resized: 1440 x 900
+[info] Framebuffer resize 1280 x 800
+[info] Framebuffer resize 1440 x 900
 [info] Window close requested
 Engine shutdown!
 ```
 
-开发过程中曾出现窗口缩放后无日志的现象，经用户确认，原因为最新的编辑器修改未保存。构建仍使用磁盘上的旧代码。保存后问题得到解决。因此，遇到类似现象应先检查文件是否保存及构建目标是否更新，再排查回调、事件队列、消费逻辑和日志初始化。
+开发过程中曾出现窗口缩放后无日志的现象，经用户确认，原因为最新的编辑器修改未保存。构建仍使用磁盘上的旧代码。保存后问题得到解决。因此，遇到类似现象应先检查文件是否保存及构建目标是否更新，再排查回调、事件队列、消费逻辑和日志配置（当前 main 未显式调用 Log::Init()）。
 
 ## 10. 当前边界与后续开发
 
