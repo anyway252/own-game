@@ -17,7 +17,8 @@ TEST(EngineTest, LifecycleMessages)
 
     Engine::Engine engine;
 
-    engine.Initialize();
+    auto result = engine.Initialize();
+    ASSERT_TRUE(result.has_value());
     engine.Shutdown();
 
     // Restore std::cout
@@ -25,7 +26,7 @@ TEST(EngineTest, LifecycleMessages)
 
     EXPECT_EQ(
         output.str(),
-        "Engine Initialized!\nEngine shutdown!\n"
+        "Engine initialized!\nEngine shutdown!\n"
     );
 }
 

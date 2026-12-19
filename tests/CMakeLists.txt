@@ -14,7 +14,8 @@ FetchContent_MakeAvailable(googletest)
 add_executable(EngineTests 
     engineTest.cpp
     log_test.cpp
-    result_test.cpp)
+    result_test.cpp
+    application_test.cpp)
 
 target_link_libraries(EngineTests
     PRIVATE 
