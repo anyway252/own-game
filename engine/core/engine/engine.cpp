@@ -1,3 +1,4 @@
+#include "Engine/event.hpp"
 #include "Engine/window.hpp"
 #include <Engine/engine.hpp>
 
@@ -31,6 +32,11 @@ namespace Engine
     void Engine::PollEvent()
     {
         m_window.PollEvent();
+    }
+
+    std::optional<Event> Engine::TryPopEvent()
+    {
+        return m_window.TryPopEvent();
     }
 }
 

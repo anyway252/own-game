@@ -1,5 +1,7 @@
 #pragma once
 #include <Engine/error.hpp>
+#include <Engine/event.hpp>
+#include <optional>
 #include <string>
 
 struct GLFWwindow;
@@ -27,9 +29,12 @@ namespace Engine
 
             bool ShouldClose()const;
             void PollEvent();
+            void Clear();
+            std::optional<Event> TryPopEvent();
 
         private:
             GLFWwindow* m_window{nullptr};
+            EventQueue m_eventQueue;
     };
 
 }

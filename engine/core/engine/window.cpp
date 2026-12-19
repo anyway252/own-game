@@ -1,4 +1,5 @@
 #include "Engine/error.hpp"
+#include "Engine/event.hpp"
 #include <Engine/window.hpp>
 #include <cstddef>
 #define GLFW_INCLUDE_NONE
@@ -59,10 +60,53 @@ namespace Engine
         }
 
         g_windowActive = true;
+        
+        glfwSetWindowUserPointer(m_window, this);
+
+        glfwSetWindowCloseCallback(
+            m_window,
+            [](GLFWwindow* window) noexcept
+            {
+                auto* self = static_cast<Window*>(
+                    glfwGetWindowUserPointer(window)
+                );
+        
+                if (self)
+                    self->m_eventQueue.push(WindowCloseEvent{});
+            }
+        );
+        
+        glfwSetFramebufferSizeCallback(
+            m_window,
+            [](GLFWwindow* window, int width, int height) noexcept
+            {
+                auto* self = static_cast<Window*>(
+                    glfwGetWindowUserPointer(window)
+                );
+        
+                if (self)
+                {
+                    self->m_eventQueue.push(
+                        FramebufferResizeEvent{width, height}
+                    );
+                }
+            }
+        );
+
 
         return {};
     }
 
+    std::optional<Event> Window::TryPopEvent()
+    {
+        return m_eventQueue.tryPop();
+    }
+
+    void Window::Clear()
+    {
+        while (!m_eventQueue.empty())
+            m_eventQueue.tryPop();
+    }
     void Window::Shutdown()
     {
         if(!m_window)
@@ -73,6 +117,7 @@ namespace Engine
         glfwTerminate();
         g_windowActive = false;
     }
+    
 
     bool Window::ShouldClose()const
     {
