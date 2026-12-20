@@ -8,6 +8,27 @@
 namespace 
 {
     bool g_windowActive{false};
+
+    Engine::KeyCode ToKeyCode(int key)
+    {
+        using Engine::KeyCode;
+
+        switch (key) {
+
+            case GLFW_KEY_W : return KeyCode::W;
+            case GLFW_KEY_A : return KeyCode::A;
+            case GLFW_KEY_S : return KeyCode::S;
+            case GLFW_KEY_D : return KeyCode::D;
+            case GLFW_KEY_SPACE : return KeyCode::Space;
+            case GLFW_KEY_ESCAPE : return KeyCode::Escape;
+            case GLFW_KEY_LEFT_SHIFT : return KeyCode::LeftShift;
+            case GLFW_KEY_LEFT_CONTROL : return KeyCode::LeftControl;
+
+            default: return KeyCode::Unknown;
+        }
+
+
+    }
 }
 
 namespace Engine
@@ -93,6 +114,35 @@ namespace Engine
             }
         );
 
+        glfwSetKeyCallback(m_window, [](GLFWwindow* window,
+        int key,
+        int scancode,
+        int action,
+    int mods)noexcept{
+
+        auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
+
+        if(!self)
+            return ;
+
+        KeyCode code = ToKeyCode(key);
+
+        if(code == KeyCode::Unknown)
+            return ;
+
+        if(action == GLFW_PRESS)
+        {
+            self->m_eventQueue.push(KeyPressEvent{code});
+        }
+        else if(action == GLFW_RELEASE)
+        {
+            self->m_eventQueue.push(KeyReleaseEvent{code});
+        }
+        else if(action == GLFW_REPEAT)
+        {
+            self->m_eventQueue.push(KeyRepeatedEvent{code});
+        }
+    });
 
         return {};
     }

@@ -6,13 +6,37 @@
 
 namespace Engine
 {
+    enum class KeyCode{
+        Unknown,
+        W,
+        A,
+        S,
+        D,
+        Space,
+        Escape,
+        LeftShift,
+        LeftControl,
+        count
+    };
+
     struct WindowCloseEvent{};
     struct FramebufferResizeEvent{
         int width;
         int height;
     };
+    struct KeyPressEvent{
+        KeyCode key;
+    };
 
-    using Event = std::variant<WindowCloseEvent,FramebufferResizeEvent>;
+    struct KeyReleaseEvent{
+        KeyCode key;
+    };
+
+    struct KeyRepeatedEvent{
+        KeyCode key;
+    };    
+    using Event = std::variant<WindowCloseEvent,FramebufferResizeEvent,
+    KeyPressEvent,KeyReleaseEvent,KeyRepeatedEvent>;
 
 
     class EventQueue

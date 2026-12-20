@@ -16,7 +16,8 @@ add_executable(EngineTests
     log_test.cpp
     result_test.cpp
     application_test.cpp
-    event_test.cpp)
+    event_test.cpp
+    input_test.cpp)
 
 target_link_libraries(EngineTests
     PRIVATE 

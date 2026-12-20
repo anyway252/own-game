@@ -5,6 +5,8 @@
 
 int main()
 {
+    Engine::Log::Init();
+
     Engine::Application app;
 
     auto result = app.Initialize();

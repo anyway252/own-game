@@ -40,6 +40,8 @@ namespace Engine
 
         m_engine.Shutdown();
 
+        m_input.Reset();
+
         m_initialized = false;   
     }
 
@@ -59,7 +61,7 @@ namespace Engine
 
             processEvent();
 
-            std:std::this_thread::sleep_for(std::chrono::milliseconds(16));
+            std::this_thread::sleep_for(std::chrono::milliseconds(16));
         }
 
         return {};
@@ -69,6 +71,8 @@ namespace Engine
     {
         while(auto event = m_engine.TryPopEvent())
         {
+            m_input.OnEvent(*event);
+
             if(auto* resize = std::get_if<FramebufferResizeEvent>(&*event))
             {
                 Log::Info("Framebuffer resize {} x {} ",resize->width,resize->height);
@@ -77,7 +81,18 @@ namespace Engine
             {
                 Log::Info("Window close requested");
             }
-
+            else if(auto* pressed = std::get_if<KeyPressEvent>(&*event))
+            {
+                Log::Info("Key Pressed {}",static_cast<int>(pressed->key));
+            }
+            else if(auto* released = std::get_if<KeyReleaseEvent>(&*event))
+            {
+                Log::Info("Key released {}",static_cast<int>(released->key));
+            }
+            else if(auto* repeated = std::get_if<KeyRepeatedEvent>(&*event))
+            {
+                Log::Info("Key repeated {}",static_cast<int>(repeated->key));
+            }
         }
     }
 }

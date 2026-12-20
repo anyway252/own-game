@@ -38,3 +38,23 @@ TEST(EventQueueTest, FIFO)
 
     EXPECT_TRUE(queue.empty());
 }
+
+TEST(EventQueueTest, KeyboardEvent)
+{
+    Engine::EventQueue queue;
+
+    queue.push(
+        Engine::KeyPressEvent{Engine::KeyCode::W}
+    );
+
+    auto event = queue.tryPop();
+
+    ASSERT_TRUE(event.has_value());
+
+    auto* keyEvent =
+        std::get_if<Engine::KeyPressEvent>(&*event);
+
+    ASSERT_NE(keyEvent, nullptr);
+
+    EXPECT_EQ(keyEvent->key, Engine::KeyCode::W);
+}
