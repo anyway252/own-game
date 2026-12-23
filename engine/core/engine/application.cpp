@@ -57,6 +57,8 @@ namespace Engine
 
         while(!m_engine.ShouldClose())
         {
+            m_input.BeginFrame();
+
             m_engine.PollEvent();
 
             processEvent();
