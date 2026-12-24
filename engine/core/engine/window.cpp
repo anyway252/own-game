@@ -26,9 +26,34 @@ namespace
 
             default: return KeyCode::Unknown;
         }
-
-
     }
+
+    Engine::MouseButton ToMouseButton(int button)
+    {
+        using Engine::MouseButton;
+    
+        switch (button)
+        {
+            case GLFW_MOUSE_BUTTON_LEFT:
+                return MouseButton::Left;
+    
+            case GLFW_MOUSE_BUTTON_RIGHT:
+                return MouseButton::Right;
+    
+            case GLFW_MOUSE_BUTTON_MIDDLE:
+                return MouseButton::Middle;
+    
+            case GLFW_MOUSE_BUTTON_4:
+                return MouseButton::Button4;
+    
+            case GLFW_MOUSE_BUTTON_5:
+                return MouseButton::Button5;
+    
+            default:
+                return MouseButton::Unknown;
+        }
+    }
+
 }
 
 namespace Engine
@@ -143,6 +168,65 @@ namespace Engine
             self->m_eventQueue.push(KeyRepeatedEvent{code});
         }
     });
+
+        glfwSetCursorPosCallback(m_window, [](GLFWwindow* window,double x ,double y){
+            auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
+            if(self)
+                self->m_eventQueue.push(MouseMoveEvent{x,y});
+        });
+
+        glfwSetMouseButtonCallback(
+            m_window,
+            [](GLFWwindow* window,
+               int button,
+               int action,
+               int mods)
+            {
+                auto* self = static_cast<Window*>(
+                    glfwGetWindowUserPointer(window)
+                );
+        
+                if (!self)
+                    return;
+        
+                auto code = ToMouseButton(button);
+        
+                if (code == MouseButton::Unknown)
+                    return;
+        
+                if (action == GLFW_PRESS)
+                {
+                    self->m_eventQueue.push(
+                        MouseButtonPressEvent{code}
+                    );
+                }
+                else if (action == GLFW_RELEASE)
+                {
+                    self->m_eventQueue.push(
+                        MouseButtonReleaseEvent{code}
+                    );
+                }
+            }
+        );
+
+        glfwSetScrollCallback(
+            m_window,
+            [](GLFWwindow* window,
+               double xOffset,
+               double yOffset)
+            {
+                auto* self = static_cast<Window*>(
+                    glfwGetWindowUserPointer(window)
+                );
+        
+                if (self)
+                {
+                    self->m_eventQueue.push(
+                        MouseScrollEvent{xOffset, yOffset}
+                    );
+                }
+            }
+        );
 
         return {};
     }

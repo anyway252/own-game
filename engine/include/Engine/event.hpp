@@ -34,9 +34,41 @@ namespace Engine
 
     struct KeyRepeatedEvent{
         KeyCode key;
-    };    
+    };   
+    
+    struct MouseMoveEvent{
+        double x;
+        double y;
+    };
+    enum class MouseButton
+    {
+        Unknown,
+        Left,
+        Right,
+        Middle,
+        Button4,
+        Button5,
+        count
+    };
+
+    struct MouseButtonPressEvent
+    {
+        MouseButton button;
+    };
+
+    struct MouseButtonReleaseEvent
+    {
+        MouseButton button;
+    };
+
+    struct MouseScrollEvent
+    {
+        double xOffset;
+        double yOffset;
+    };
     using Event = std::variant<WindowCloseEvent,FramebufferResizeEvent,
-    KeyPressEvent,KeyReleaseEvent,KeyRepeatedEvent>;
+    KeyPressEvent,KeyReleaseEvent,KeyRepeatedEvent,MouseMoveEvent,
+    MouseButtonPressEvent,MouseButtonReleaseEvent,MouseScrollEvent>;
 
 
     class EventQueue
