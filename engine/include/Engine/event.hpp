@@ -66,9 +66,14 @@ namespace Engine
         double xOffset;
         double yOffset;
     };
+    struct WindowFocusEvent
+    {
+        bool focused;
+    };
     using Event = std::variant<WindowCloseEvent,FramebufferResizeEvent,
     KeyPressEvent,KeyReleaseEvent,KeyRepeatedEvent,MouseMoveEvent,
-    MouseButtonPressEvent,MouseButtonReleaseEvent,MouseScrollEvent>;
+    MouseButtonPressEvent,MouseButtonReleaseEvent,MouseScrollEvent,
+    WindowFocusEvent>;
 
 
     class EventQueue

@@ -7,6 +7,16 @@ namespace Engine
 {
     void Input::OnEvent(const Event& event)
     {
+        if (auto* focus = std::get_if<WindowFocusEvent>(&event))
+        {
+            m_focused = focus->focused;
+            Reset();
+            return;
+        }
+
+        if (!m_focused)
+        return;
+
         if(auto* pressed = std::get_if<KeyPressEvent>(&event))
         {
             auto index = static_cast<size_t>(pressed->key);
@@ -77,6 +87,10 @@ namespace Engine
             m_scrollY += scroll->yOffset;
         }
     }   
+    bool Input::HasFocus() const
+    {
+        return m_focused;
+    }
 
     void Input::BeginFrame()
     {
@@ -169,5 +183,12 @@ namespace Engine
 
         m_scrollX = 0.0;
         m_scrollY = 0.0;
+    }
+
+    void Input::ResetMouseTracking()
+    {
+        m_mouseDeltaX = 0.0;
+        m_mouseDeltaY = 0.0;
+        m_mouseInitialized = false;
     }
 }

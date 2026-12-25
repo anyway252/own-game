@@ -15,6 +15,8 @@ namespace Engine
             bool IsKeyReleased(KeyCode key)const;
             void OnEvent(const Event& event);
 
+            void ResetMouseTracking();
+
             double GetMouseX()const{return m_mouseX;}
             double GetMouseY()const{return m_mouseY;}
             double GetMouseDeltaX()const{return m_mouseDeltaX;}
@@ -26,6 +28,8 @@ namespace Engine
 
             double GetScrollX() const;
             double GetScrollY() const;
+
+            bool HasFocus() const;
 
         private:
             std::array<bool, static_cast<std::size_t>(KeyCode::count)> m_keys{};
@@ -50,5 +54,6 @@ namespace Engine
             double m_scrollX{0.0};
             double m_scrollY{0.0};
 
+            bool m_focused{true};
     };
 }

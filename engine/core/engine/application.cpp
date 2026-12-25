@@ -6,9 +6,13 @@
 #include <chrono>
 #include <thread>
 #include <variant>
+#include <algorithm>
 
 namespace Engine 
 {
+
+    void Application::OnUpdate(double){}
+    void Application::OnRender(){}
     Result<void> Application::Initialize()
     {
         if(m_initialized)
@@ -54,17 +58,39 @@ namespace Engine
                 "application not initialized"
             ));
         }
-
+        m_timer.Reset();
+        constexpr double MaxFrameDelta = 0.1;
         while(!m_engine.ShouldClose())
         {
+            m_timer.Tick();
+
             m_input.BeginFrame();
 
             m_engine.PollEvent();
 
             processEvent();
 
+            if(m_engine.ShouldClose())
+                return {} ;
+
+
+            double deltaTime = std::min(m_timer.DeltaSeconds(),MaxFrameDelta);
+
+            OnUpdate(deltaTime);
+            OnRender();
+
             std::this_thread::sleep_for(std::chrono::milliseconds(16));
         }
+
+        return {};
+    }
+    Result<void> Application::SetCursorMode(CursorMode mode)
+    {
+        auto result = m_engine.SetCursorMode(mode);
+        if(!result)
+            return result;
+
+        m_input.ResetMouseTracking();
 
         return {};
     }

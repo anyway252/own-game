@@ -38,5 +38,9 @@ namespace Engine
     {
         return m_window.TryPopEvent();
     }
+    Result<void> Engine::SetCursorMode(CursorMode mode)
+    {
+        return m_window.SetCursorMode(mode);
+    }
 }
 

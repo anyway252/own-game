@@ -14,6 +14,13 @@ namespace Engine
         int height{720};
         std::string title{"first game engine"};
     };
+   
+    enum class CursorMode
+    {
+        Normal,
+        Captured
+    };
+
 
     class Window
     {
@@ -27,6 +34,7 @@ namespace Engine
             Result<void> Initialize(const WindowConfig& config);
             void Shutdown();
 
+            Result<void> SetCursorMode(CursorMode mode);
             bool ShouldClose()const;
             void PollEvent();
             void Clear();

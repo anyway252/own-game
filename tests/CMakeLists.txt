@@ -17,7 +17,8 @@ add_executable(EngineTests
     result_test.cpp
     application_test.cpp
     event_test.cpp
-    input_test.cpp)
+    input_test.cpp
+    timer_test.cpp)
 
 target_link_libraries(EngineTests
     PRIVATE 

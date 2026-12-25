@@ -15,6 +15,7 @@ namespace Engine
             bool ShouldClose()const;
             void PollEvent();
             std::optional<Event> TryPopEvent();
+            Result<void> SetCursorMode(CursorMode mode);
         private:
             Window m_window;
     };

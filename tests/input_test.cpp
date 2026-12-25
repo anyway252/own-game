@@ -154,3 +154,83 @@ TEST(InputTest, MouseReset)
     EXPECT_DOUBLE_EQ(input.GetMouseDeltaX(), 0.0);
     EXPECT_DOUBLE_EQ(input.GetMouseDeltaY(), 0.0);
 }
+
+TEST(InputTest, MouseButtonState)
+{
+    Engine::Input input;
+    using Engine::MouseButton;
+
+    input.OnEvent(
+        Engine::MouseButtonPressEvent{MouseButton::Left}
+    );
+
+    EXPECT_TRUE(input.IsMouseButtonDown(MouseButton::Left));
+    EXPECT_TRUE(input.IsMouseButtonPressed(MouseButton::Left));
+
+    input.BeginFrame();
+
+    EXPECT_TRUE(input.IsMouseButtonDown(MouseButton::Left));
+    EXPECT_FALSE(input.IsMouseButtonPressed(MouseButton::Left));
+
+    input.OnEvent(
+        Engine::MouseButtonReleaseEvent{MouseButton::Left}
+    );
+
+    EXPECT_FALSE(input.IsMouseButtonDown(MouseButton::Left));
+    EXPECT_TRUE(input.IsMouseButtonReleased(MouseButton::Left));
+}
+TEST(InputTest, ScrollAccumulation)
+{
+    Engine::Input input;
+
+    input.OnEvent(Engine::MouseScrollEvent{0.0, 1.0});
+    input.OnEvent(Engine::MouseScrollEvent{0.0, 2.0});
+
+    EXPECT_DOUBLE_EQ(input.GetScrollY(), 3.0);
+
+    input.BeginFrame();
+
+    EXPECT_DOUBLE_EQ(input.GetScrollY(), 0.0);
+}
+
+TEST(InputTest, WindowFocus)
+{
+    Engine::Input input;
+    using Engine::KeyCode;
+
+    input.OnEvent(Engine::KeyPressEvent{KeyCode::W});
+
+    input.OnEvent(Engine::WindowFocusEvent{false});
+
+    EXPECT_FALSE(input.HasFocus());
+    EXPECT_FALSE(input.IsKeyDown(KeyCode::W));
+
+    // 无焦点时忽略输入
+    input.OnEvent(Engine::KeyPressEvent{KeyCode::A});
+
+    EXPECT_FALSE(input.IsKeyDown(KeyCode::A));
+
+    // 恢复焦点
+    input.OnEvent(Engine::WindowFocusEvent{true});
+
+    EXPECT_TRUE(input.HasFocus());
+
+    input.OnEvent(Engine::KeyPressEvent{KeyCode::W});
+
+    EXPECT_TRUE(input.IsKeyDown(KeyCode::W));
+}
+
+TEST(InputTest, ResetMouseTracking)
+{
+    Engine::Input input;
+
+    input.OnEvent(Engine::MouseMoveEvent{100.0, 100.0});
+    input.OnEvent(Engine::MouseMoveEvent{120.0, 130.0});
+
+    input.ResetMouseTracking();
+
+    input.OnEvent(Engine::MouseMoveEvent{500.0, 500.0});
+
+    EXPECT_DOUBLE_EQ(input.GetMouseDeltaX(), 0.0);
+    EXPECT_DOUBLE_EQ(input.GetMouseDeltaY(), 0.0);
+}

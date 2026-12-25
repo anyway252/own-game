@@ -228,6 +228,16 @@ namespace Engine
             }
         );
 
+        glfwSetWindowFocusCallback(m_window, [](GLFWwindow* window,int focused){
+            auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
+
+            if(self)
+                self->m_eventQueue.push(WindowFocusEvent{focused == GLFW_TRUE});
+        });
+
+        m_eventQueue.push(WindowFocusEvent{glfwGetWindowAttrib(m_window, GLFW_FOCUSED)
+        == GLFW_TRUE});
+
         return {};
     }
 
@@ -263,4 +273,33 @@ namespace Engine
         if(m_window)
             glfwPollEvents();
     }
+
+    Result<void> Window::SetCursorMode(CursorMode mode)
+    {
+        if(!m_window)
+        {
+            return std::unexpected(Error(
+                ErrorCode::InvalidArgument,
+                "window is not initialized"
+            ));
+        }
+        switch (mode) {
+            case CursorMode::Normal:
+                glfwSetInputMode(m_window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+                break;
+            
+            case CursorMode::Captured:
+                glfwSetInputMode(m_window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+                break;
+            
+            default:
+                return std::unexpected(Error(
+                    ErrorCode::InvalidArgument,
+                    "invalid cursor mode"
+                ));
+        }
+
+        return {};
+    }
 }
+
