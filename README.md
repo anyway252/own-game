@@ -98,16 +98,16 @@ ctest --test-dir build/debug --output-on-failure
 - [x] Engine and Game separation
 - [x] Debug and Release presets
 - [x] GoogleTest integration
-- [ ] Core and Platform systems (Milestone 2)
+- [x] Core and Platform systems (Milestone 2) — implemented; automated acceptance passed
   - [x] M2.1 Logging
   - [x] M2.2 Assertions and error handling (Error / Result)
   - [x] M2.3 Application lifecycle
   - [x] M2.4 GLFW window
   - [x] M2.5 Event system
-  - [ ] M2.6 Input system
-  - [ ] M2.7 Timer / Delta Time
-  - [ ] M2.8 Game loop
-- [ ] Vulkan rendering foundation
+  - [x] M2.6 Input system
+  - [x] M2.7 Timer / Delta Time
+  - [x] M2.8 Game loop
+- [ ] Milestone 3 — Vulkan rendering foundation
 - [ ] Resource management
 - [ ] 3D rendering pipeline
 - [ ] Scene system
@@ -116,14 +116,20 @@ ctest --test-dir build/debug --output-on-failure
 
 ## Current Development Status
 
-As of 2026-12-19: M2.5 is complete. The game opens a GLFW window, polls platform events, consumes queued close and framebuffer resize events and logs their arrival. The Debug CTest log in the supplied snapshot records 20/20 tests passed. No rendering pipeline exists yet; the 16 ms sleep in the application loop is temporary. Next: M2.6 Input System.
+As of 2026-12-26: Milestone 2 is implemented, including keyboard and mouse input, focus handling, monotonic timing, configurable frame pacing, game update/render hooks and graceful exit. The latest saved UCRT64 Debug CTest log records **40/40 tests passed** (zero failures). This review inspected the source and existing log; it did not run a fresh build, tests or interactive checks. The available Release log is an older 29-test snapshot. Vulkan rendering is not implemented yet; OnRender is a placeholder. Next: Milestone 3, Vulkan rendering foundation.
+
+The current demo advances a one-dimensional position at 5 units per second while W is held, logs the position when W is released, and requests exit on Esc. The default frame cap is 60 FPS; game code may call Run({.targetFPS = 144}) or Run({.targetFPS = 0}) for an alternative cap or unlimited mode.
 
 ## Documentation
 
 - [Architecture Overview](docs/architecture/overview.md)
 - [Event System](docs/architecture/Event-System.md)
+- [Input System](docs/architecture/Input-System.md)
+- [Timer System](docs/architecture/Timer-System.md)
+- [Game Loop](docs/architecture/Game-Loop.md)
 - [ADR-001: Static Engine Library](docs/decisions/ADR-001-static-engine-library.md)
 
 ## License
 
 To be determined.
+

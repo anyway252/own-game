@@ -1,146 +1,121 @@
 # Architecture Overview
 
-Updated: 2026-12-19 — Milestone 2.5 (Event System).
+Updated: 2026-12-26 — Milestone 2.8 (Core & Platform).
 
-## 1. General Architecture
+## 1. Architecture
 
-The project separates reusable engine functionality from the game application.
-
-| CMake target | Type | Responsibility |
+| Target | Type | Responsibility |
 | --- | --- | --- |
-| Engine | Static library | Reusable engine systems and core runtime |
-| GAME | Executable | Application entry point and future game-specific logic |
+| Engine | Static library | Reusable engine runtime |
+| GAME | Executable | Entry point and game-specific logic |
 | EngineTests | Test executable | Unit and basic integration tests |
 
-~~~text
-GAME ──────────────► Engine (static library) ──► GLFW
-                          │
-                          └───────────────────► spdlog
-EngineTests ───────► Engine
-       └───────────► GoogleTest
+~~~mermaid
+flowchart LR
+    G[GAME] --> E[Engine static library]
+    T[EngineTests] --> E
+    T --> GT[GoogleTest]
+    E --> W[GLFW]
+    E --> L[spdlog]
 ~~~
 
-See [ADR-001](../decisions/ADR-001-static-engine-library.md) for the library type decision.
+See [ADR-001](../decisions/ADR-001-static-engine-library.md) for the static library decision.
 
-## 2. Module Organization
+## 2. Core runtime modules
 
-### Core runtime (implemented)
-
-Implementation files are in engine/core/engine/, with headers in engine/include/Engine/.
+Headers are located in engine/include/Engine/, implementations in engine/core/engine/.
 
 | Component | Responsibility |
 | --- | --- |
-| Application | Initialization state, main loop, event consumption, shutdown |
+| Application | Lifecycle, event consumption, timing and input integration, frame pacing, update/render hooks and graceful exit |
 | Engine | Facade over Window and future engine subsystems |
-| Window | GLFW initialization, native window ownership and event production |
-| Event / EventQueue | Typed event data and FIFO delivery |
-| Log | spdlog-based formatted Info, Warn and Error APIs |
-| Error / Result | Explicit error codes and messages; std::expected<T, Error> |
-| Assert | Debug-only invariant checking using ENGINE_ASSERT |
+| Window | GLFW window ownership, event callbacks and cursor mode |
+| Event / EventQueue | Typed event payloads and FIFO delivery |
+| Input | Keyboard and mouse state, per-frame transitions, scroll and focus |
+| Timer | Monotonic elapsed time and raw Delta Time |
+| Log | spdlog-based Info, Warn and Error APIs |
+| Error / Result | Error codes and messages via std::expected |
+| Assert | Debug invariant checks using ENGINE_ASSERT |
+| GameApplication (GAME) | Game-specific OnUpdate and OnRender overrides |
 
-### Planned modules
+Math, deeper platform separation, Vulkan rendering, concurrency, resources and scenes remain planned, not implemented.
 
-- **Math:** vectors, matrices and quaternions.
-- **Platform:** deeper separation of platform-specific code, starting with windowing and input. Window currently lives in the core runtime directory.
-- **Rendering:** Vulkan initialization, GPU resource management and rendering pipeline.
-- **Concurrency:** multithreading and task scheduling.
-
-The corresponding directories under engine/core/ are placeholders, not implemented subsystems.
-
-## 3. Ownership and Lifecycle
+## 3. Ownership and lifecycle
 
 ~~~text
 main()
-└── Application
-    └── Engine
-        └── Window
-            ├── GLFWwindow* (owned native window)
-            └── EventQueue
-                └── std::queue<Event>
+└── GameApplication : Engine::Application
+    ├── Engine
+    │   └── Window
+    │       ├── GLFWwindow* (owned native window)
+    │       └── EventQueue
+    ├── Input
+    └── Timer
 ~~~
 
-The C++ runtime objects are direct members of their owners. Window is non-copyable and invokes Shutdown in its destructor. The native window is created with GLFW_NO_API, leaving graphics initialization to the future renderer. Only one active Window is currently supported.
+Application and Engine own subsystems by value. Window is non-copyable and invokes Shutdown in its destructor. Only one active Window is supported; GLFW_NO_API leaves graphics initialization to the future renderer.
 
-### Initialization
+1. main initializes Log, constructs GameApplication and calls Initialize().
+2. Application rejects double initialization and delegates to Engine.
+3. Engine uses the default WindowConfig; Window validates it, initializes GLFW, creates the native window, registers callbacks and queues the initial focus state.
+4. Result<void> propagates initialization errors. On success Application sets its initialized state and clears the exit-request flag.
+5. main calls Run(), then Shutdown(), including when Run returns an error. Shutdown destroys the window, terminates GLFW and resets Input.
 
-1. main creates Application and calls Initialize.
-2. Application rejects double initialization and calls Engine::Initialize.
-3. Engine creates the default WindowConfig and calls Window::Initialize.
-4. Window validates dimensions, initializes GLFW, creates a native window and registers callbacks.
-5. Errors propagate upward as Result<void>. Application marks itself initialized only on success. main reports errors and returns a nonzero exit code.
+## 4. Execution and data flow
 
-### Main loop and shutdown
-
-~~~text
-Application::Run()
-  while (!Engine::ShouldClose())
-    Engine::PollEvent()
-    Application::processEvent()
-    sleep_for(16 ms)  // temporary
-Application::Shutdown()
-  Engine::Shutdown()
-    Window::Shutdown()
-      glfwDestroyWindow()
-      glfwTerminate()
+~~~mermaid
+flowchart TD
+    A[Reset Timer once] --> B[Check ShouldExit]
+    B --> C[Frame start and Tick]
+    C --> D[Input BeginFrame]
+    D --> E[Poll platform events]
+    E --> F[Drain event queue into Input]
+    F --> G[Check window close flag]
+    G --> H[Clamp Delta Time to 0.1 s]
+    H --> I[OnUpdate]
+    I --> J[Check ShouldExit]
+    J --> K[OnRender]
+    K --> L[Check ShouldExit]
+    L --> M[Sleep until deadline if capped]
+    M --> B
 ~~~
 
-The game entry point explicitly shuts down after Run returns and checks the run result. Window additionally provides destructor cleanup. The loop exits through GLFW's close flag; the close event is currently a notification.
+OS/user events become engine Event values through GLFW callbacks and are queued in Window. Application pulls them through Engine::TryPopEvent(), updates Input, then calls GameApplication::OnUpdate(). Game code queries a const Input& via protected GetInput().
 
-## 4. Event System
+Timer records real time. Application bounds the simulation interval to 100 ms and provides a configurable software frame cap, defaulting to 60 FPS. Zero disables that cap. RequestExit() sets a flag instead of destroying resources; the loop and all platform operations are currently single-threaded.
 
-~~~text
-OS / user action
-   ↓
-GLFW callback (normally during glfwPollEvents)
-   ↓
-Window::m_eventQueue.push(Event)
-   ↓
-Window::TryPopEvent() → Engine::TryPopEvent()
-   ↓
-Application::processEvent()
-   ↓
-Log / future input and renderer handling
-~~~
+GLFW is linked PRIVATE; its native handle is forward-declared. spdlog is PUBLIC because the Log API uses formatting types. GAME links Engine privately. Public include visibility does not make every internal type a stable external API.
 
-Event is a std::variant of WindowCloseEvent and FramebufferResizeEvent. EventQueue stores events by value in FIFO order. Its tryPop() returns std::optional<Event> to represent a pending event or an empty queue.
+Related modules: [Event System](Event-System.md), [Input System](Input-System.md), [Timer System](Timer-System.md), [Game Loop](Game-Loop.md).
 
-This initial model is single-threaded with one consumer. No event bus, asynchronous dispatcher or device input state has been implemented.
+## 5. Testing architecture
 
-See [Event System](Event-System.md) for callback registration, event queue details and tests.
+CMake uses C++23, FetchContent, Ninja and separate Debug/Release build directories. Tests are registered via GoogleTest discovery when BUILD_TESTING is enabled.
 
-## 5. API Boundaries
-
-Engine and Application serve as higher-level interfaces. Game should not access raw GLFW handles or rely directly on platform implementation.
-
-Headers are placed under engine/include/Engine/. The directory is currently PUBLIC in CMake, so all these headers are technically accessible to dependent targets. This does not imply that every internal component is intended as a stable game-facing API.
-
-GLFW is linked PRIVATE and its native handle is forward-declared in the Window header. spdlog is linked PUBLIC because the Log header uses fmt types provided through spdlog. GAME links Engine privately.
-
-## 6. Build and Testing Architecture
-
-CMake selects C++23, fetches dependencies via FetchContent and generates Ninja build rules. Shared Debug/Release presets and local UCRT64 presets isolate build directories. Tests are included when BUILD_TESTING is enabled and registered using gtest_discover_tests.
-
-| Suite | Debug cases |
+| Suite | Latest Debug cases |
 | --- | ---: |
-| ApplicationTest | 3 |
-| EventQueueTest | 2 |
+| ApplicationTest | 5 |
+| EventQueueTest | 3 |
+| InputTest | 13 |
+| TimerTest | 4 |
 | ResultTest | 9 |
 | LogTest | 3 |
 | EngineTest | 1 |
 | AssertTest | 2 |
-| **Total** | **20** |
+| **Total** | **40** |
 
-The Debug assertion death test is excluded under NDEBUG. Application and Engine lifecycle tests currently initialize GLFW and therefore require a suitable windowing environment.
+The local build/ucrt64-debug/Testing/Temporary/LastTest.log dated 2026-12-26 reports 40 passed and zero failures. The older Release log dated 2026-12-24 records 29 passing tests. This documentation review did not execute a new build, tests or interactive verification. Window lifecycle tests require a suitable windowing environment.
 
-The supplied local CTest log records 20 passing tests on 2026-12-19. No new build or test execution was performed for this documentation update.
+## 6. Current limitations and next steps
 
-## 7. Current Limitations and Next Steps
+- Vulkan rendering and visible geometry are not implemented; OnRender() remains a placeholder.
+- Variable-step updates and software pacing are not fixed-step physics or an exact FPS guarantee. VSync integration is pending.
+- Current keyboard mappings cover W, A, S, D, Space, Escape, LeftShift and LeftControl; mouse mappings cover five buttons. No action rebinding, character input or controllers.
+- Window::Shutdown() does not call Clear(): review stale queued events before relying on repeated window reuse. The reinitialization test does not explicitly assert old queue contents.
+- Input's header lacks an include guard in the inspected version; adding one before wider header reuse is recommended.
+- Cursor mode validates window state and mode but does not check GLFW errors after the call. Physical cursor behavior still needs manual verification.
+- EventQueue and RequestExit() are not thread-safe; no multi-window support, async dispatcher or event bus.
+- The AI-native game interface remains a future design direction, not an implemented protocol.
 
-- The runtime can create a window and consume close and framebuffer resize events; no rendering is implemented.
-- Input state, timing and formal update/render scheduling are pending.
-- The temporary 16 ms sleep is not a proper frame limiter with accurate Delta Time.
-- Window exposes Clear() separately; Shutdown() does not call it. Pending events may remain if the same Window object is reinitialized without clearing.
-- Log::Init() exists but is not called by the current game entry point; spdlog uses its default logging configuration unless initialized elsewhere.
-- Future renderer work should handle zero-sized framebuffers and swapchain recreation.
+Next: **Milestone 3 — Vulkan rendering foundation**.
 
-Next: **M2.6 Input System**, extending the event chain with keyboard and mouse events and input state. The AI-player interface remains a long-term design direction and is not part of the current implementation.
