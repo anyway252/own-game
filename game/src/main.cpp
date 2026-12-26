@@ -2,12 +2,13 @@
 #include <Engine/engine.hpp>
 #include <Engine/application.hpp>
 #include <iostream>
+#include "game_application.hpp"
 
 int main()
 {
     Engine::Log::Init();
 
-    Engine::Application app;
+    Game::GameApplication app;
 
     auto result = app.Initialize();
 

@@ -4,6 +4,7 @@
 #include <Engine/application.hpp>
 #include <Engine/engine.hpp>
 #include <chrono>
+#include <ctime>
 #include <thread>
 #include <variant>
 #include <algorithm>
@@ -33,6 +34,7 @@ namespace Engine
         }
 
         m_initialized = true;
+        m_exitRequested =false;
 
         return {};
     }
@@ -49,7 +51,7 @@ namespace Engine
         m_initialized = false;   
     }
 
-    Result<void> Application::Run()
+    Result<void> Application::Run(RunConfig config)
     {
         if(!m_initialized)
         {
@@ -60,8 +62,26 @@ namespace Engine
         }
         m_timer.Reset();
         constexpr double MaxFrameDelta = 0.1;
-        while(!m_engine.ShouldClose())
+
+        using Clock = std::chrono::steady_clock;
+
+        Clock::duration frameDuration{};
+
+        if (config.targetFPS > 0)
         {
+        frameDuration =std::chrono::duration_cast<Clock::duration>(
+            std::chrono::duration<double>(1.0 / config.targetFPS)
+        );
+        }
+
+
+
+
+
+        while(!ShouldExit())
+        {
+            auto frameStart = Clock::now();
+
             m_timer.Tick();
 
             m_input.BeginFrame();
@@ -71,15 +91,22 @@ namespace Engine
             processEvent();
 
             if(m_engine.ShouldClose())
-                return {} ;
+                break;
 
 
             double deltaTime = std::min(m_timer.DeltaSeconds(),MaxFrameDelta);
 
             OnUpdate(deltaTime);
+            
+            if(ShouldExit())
+                break;
+
             OnRender();
 
-            std::this_thread::sleep_for(std::chrono::milliseconds(16));
+            if(ShouldExit())
+                break;
+            if(config.targetFPS > 0)
+                std::this_thread::sleep_until(frameStart + frameDuration);
         }
 
         return {};
@@ -122,5 +149,14 @@ namespace Engine
                 Log::Info("Key repeated {}",static_cast<int>(repeated->key));
             }
         }
+    }
+
+    void Application::RequestExit()noexcept
+    {
+        m_exitRequested = true;
+    }
+    bool Application::ShouldExit()const
+    {
+        return m_exitRequested || m_engine.ShouldClose();
     }
 }
